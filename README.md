@@ -9,52 +9,30 @@
 
 ## 開発環境
 
-アプリ本体は `src/` 配下の Expo + React Native + TypeScript プロジェクトです。
+アプリ本体は `app/` 配下の Expo SDK 54 + React Native + TypeScript プロジェクトです。依存関係の固定には `app/package-lock.json` を使います。
 
-### 前提
+### セットアップと起動
 
-- Bun
-- iOS: Xcode と iOS Simulator、または Expo Go を入れた実機
-- Android: Android Studio と Android Emulator、または Expo Go を入れた実機
+Node.js 24 LTS のセキュリティ修正版と npm を使用します。PC-1 では Node.js 24.24.0 と npm 12.2.1 で確認しました。
 
-### セットアップ
-
-```bash
-cd src
-bun install
+```powershell
+cd app
+npm.cmd ci
+npm.cmd start
 ```
 
-### 起動
-
-```bash
-cd src
-bun run start
-```
-
-iOS で起動:
-
-```bash
-cd src
-bun run ios
-```
-
-Android で起動:
-
-```bash
-cd src
-bun run android
-```
+iOS のネイティブ起動には macOS と Xcode、Android のネイティブ起動には Android Studio と Android SDK が必要です。各環境で `npm run ios` または `npm run android` を使います。
 
 ### 検証
 
-```bash
-cd src
-bun run lint
-bun run build
-bun run test
+```powershell
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd audit --package-lock-only
+npm.cmd audit --package-lock-only --omit=dev
 ```
 
-Phase 0 では、MVP 非対象機能を作り込まず、後続のオンボーディング、ホーム、猫一覧、記録、通知を追加できる基盤だけを配置しています。
+監査と検証の結果は [開発・手動検証環境](docs/qa/manual-test-environment.md) を参照してください。
 
 ---
 
