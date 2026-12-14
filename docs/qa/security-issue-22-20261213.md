@@ -4,7 +4,7 @@
 
 ## PC-1 の判定
 
-- Node.js 24.24.0 は 12月9日の公式セキュリティリリースと一致。Expo SDK 54 の最低要件は Node.js 20.19.4。実際の起動パスを測定し、今回の Node.js 更新は不要と判断した。 [Node.js 公式](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) / [Expo SDK 54](https://expo.dev/changelog/sdk-54)
+- Node.js 24.24.0 は 12月9日の公式セキュリティリリースと一致。Expo SDK 54 単体の最低要件は Node.js 20.19.4。このリポジトリではセキュリティ修正済みの `tar` 8 系を使うため、アプリの最低要件は Node.js 22。PR #23 のレビュー対応で `app/package.json` の `engines.node` と README に明記した。実際の起動パスを測定し、今回の Node.js 更新は不要と判断した。 [Node.js 公式](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) / [Expo SDK 54](https://expo.dev/changelog/sdk-54)
 - npm は実行時 12.2.1。12.2.3 の公式変更履歴にある修正も確認し、今回はグローバル環境を変更していない。Git と GitHub CLI は版を記録した。PC 全体の脆弱性監査および Git・GitHub CLI の全アドバイザリ照合は未実施。 [npm 公式変更履歴](https://github.com/npm/cli/blob/latest/CHANGELOG.md)
 - Bun 1.3.14 は公式アドバイザリの影響範囲内。確認した HTTP/3 の指摘は Bun の該当通信経路が前提。リポジトリの再現手順を npm に統一したため、この作業では Bun を使用せず、PC 全体に影響する Bun の更新は保留した。 [Bun 公式アドバイザリ](https://github.com/oven-sh/bun/security/advisories/GHSA-cf8x-9m69-3gg3)
 - 実測の版とパスは [開発・手動検証環境](manual-test-environment.md) を参照。
@@ -37,6 +37,8 @@
 | `git diff --check` | PASS |
 
 ネイティブビルド、実機の画面操作・写真・通知、CI、配布環境、CocoaPods 依存の独立監査、攻撃再現は未実施。lint と E2E のスクリプトは現行 `package.json` にない。
+
+2026-12-15 JST の PR #23 レビュー対応では、Windows 上の Node.js 22.24.0（公式配布ファイルの SHA-256 を確認）と npm 10.9.9 で `npm ci --no-audit --engine-strict`、型検査、自動テスト5件が通過した。Node.js 24.24.0 でも型検査・自動テスト5件が通過した。監査を再実行し、全依存31件、開発専用依存除外16件の中程度のみであることを確認した。
 
 ## 更新対象になったアドバイザリの内訳
 

@@ -13,7 +13,7 @@
 
 ### セットアップと起動
 
-Node.js 24 LTS のセキュリティ修正版と npm を使用します。PC-1 では Node.js 24.24.0 と npm 12.2.1 で確認しました。
+Node.js 22 以上と npm が必要です。Expo CLI が使用するセキュリティ修正済みの `tar` 8 系が Node.js 22 以上を必要とします。開発には Node.js 24 LTS の最新セキュリティ修正版を推奨します。PC-1 では Node.js 24.24.0 と npm 12.2.1 で確認しました。
 
 ```powershell
 cd app
@@ -26,6 +26,7 @@ iOS のネイティブ起動には macOS と Xcode、Android のネイティブ�
 ### 検証
 
 ```powershell
+cd app
 npm.cmd run typecheck
 npm.cmd test
 npm.cmd audit --package-lock-only
