@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -21,6 +22,7 @@ import type {
   ReminderGlobalSettings,
   UpcomingPlan,
 } from '../types/models';
+import { today } from '../utils/date';
 import {
   defaultReminderCategorySettings,
   defaultReminderGlobalSettings,
@@ -52,6 +54,7 @@ const initialState: PersistedState = {
 
 type Store = PersistedState & {
   isHydrated: boolean;
+  storageError: 'read' | 'write' | null;
   addCat: (input: Omit<Cat, 'id' | 'createdAt' | 'updatedAt'>) => string;
   updateCat: (catId: string, patch: Partial<Cat>) => void;
   completeOnboarding: () => void;
@@ -71,18 +74,46 @@ const AppStoreContext = createContext<Store | null>(null);
 export function AppStoreProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState(initialState);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [storageError, setStorageError] = useState<Store['storageError']>(null);
+  const initialSnapshot = useRef(initialState);
+  const canSave = useRef(false);
+  const [baseDate, setBaseDate] = useState(today);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((stored) => {
-        if (stored) setState({ ...initialState, ...(JSON.parse(stored) as PersistedState) });
+        if (stored) {
+          const parsed = JSON.parse(stored) as Partial<PersistedState> | null;
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error('Invalid stored app state');
+          }
+          const loaded = { ...initialState, ...parsed };
+          if (!Array.isArray(loaded.cats) || !Array.isArray(loaded.records) || !loaded.profiles) {
+            throw new Error('Invalid stored app data');
+          }
+          initialSnapshot.current = loaded;
+          setState(loaded);
+        }
+        canSave.current = true;
       })
+      .catch(() => setStorageError('read'))
       .finally(() => setIsHydrated(true));
   }, []);
 
   useEffect(() => {
-    if (isHydrated) void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (!isHydrated || !canSave.current || state === initialSnapshot.current) return;
+
+    let current = true;
+    void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      .then(() => { if (current) setStorageError(null); })
+      .catch(() => { if (current) setStorageError('write'); });
+    return () => { current = false; };
   }, [isHydrated, state]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setBaseDate(today()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const reminders = useMemo(
     () =>
@@ -92,8 +123,10 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
         state.records,
         state.reminderGlobal,
         state.reminderCategories,
+        baseDate,
       ),
     [
+      baseDate,
       state.cats,
       state.profiles,
       state.records,
@@ -103,7 +136,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
   );
 
   useEffect(() => {
-    if (isHydrated) void syncLocalNotifications(reminders).catch(() => undefined);
+    if (isHydrated && canSave.current) void syncLocalNotifications(reminders).catch(() => undefined);
   }, [isHydrated, reminders]);
 
   const addCat = useCallback((input: Omit<Cat, 'id' | 'createdAt' | 'updatedAt'>) => {
@@ -117,12 +150,13 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
   }, []);
 
   const value = useMemo<Store>(() => {
-    const upcomingPlans = buildUpcomingPlans(state.cats, state.profiles, state.records);
-    const tasks = buildHomeTasks(state.cats, state.profiles, state.records, state.tasks);
+    const upcomingPlans = buildUpcomingPlans(state.cats, state.profiles, state.records, baseDate);
+    const tasks = buildHomeTasks(state.cats, state.profiles, state.records, state.tasks, baseDate);
     return {
       ...state,
       tasks,
       isHydrated,
+      storageError,
       addCat,
       updateCat: (catId, patch) =>
         setState((current) => ({
@@ -193,7 +227,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
       upcomingPlans,
       reminders,
     };
-  }, [addCat, isHydrated, reminders, state]);
+  }, [addCat, baseDate, isHydrated, reminders, state, storageError]);
 
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
 }

@@ -1,6 +1,7 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -36,7 +37,7 @@ export function Screen({
 export function Title({ children, subtitle }: PropsWithChildren<{ subtitle?: string }>) {
   return (
     <View style={styles.titleBlock}>
-      <Text style={styles.title}>{children}</Text>
+      <Text accessibilityRole="header" style={styles.title}>{children}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );
@@ -99,6 +100,7 @@ export function Field({
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
         placeholderTextColor={colors.muted}
         style={[styles.input, props.multiline && styles.multiline, error && styles.inputError]}
         {...props}
@@ -166,7 +168,12 @@ export function LoadingScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scrollContent: { flexGrow: 1 },
-  screenContent: { flex: 1, padding: theme.spacing.md, gap: theme.spacing.md },
+  screenContent: {
+    flex: 1,
+    padding: theme.spacing.md,
+    gap: theme.spacing.md,
+    ...(Platform.OS === 'web' ? { width: '100%', maxWidth: 760, alignSelf: 'center' } : {}),
+  },
   titleBlock: { gap: theme.spacing.xs, marginBottom: theme.spacing.sm },
   title: { color: colors.text, fontSize: 28, fontWeight: '800' },
   subtitle: { color: colors.muted, fontSize: 14, lineHeight: 21 },

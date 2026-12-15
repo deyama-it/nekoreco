@@ -47,6 +47,8 @@ export function CatListScreen({ navigation }: Props<'CatList'>) {
             return (
               <Pressable
                 key={cat.id}
+                accessibilityRole="button"
+                accessibilityLabel={cat.name}
                 style={styles.catCard}
                 onPress={() => navigation.navigate('CatDetail', { catId: cat.id })}
               >

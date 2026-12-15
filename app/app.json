@@ -6,6 +6,11 @@
     "orientation": "portrait",
     "icon": "./assets/logo.png",
     "userInterfaceStyle": "light",
+    "web": {
+      "output": "single",
+      "lang": "ja",
+      "favicon": "./assets/logo.png"
+    },
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/logo.png",

@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, Screen, Section, Title } from '../components/ui';
 import type { HomeStackParamList } from '../navigation/types';
@@ -16,9 +16,10 @@ const japaneseDate = () =>
   }).format(new Date());
 
 export function HomeScreen({ navigation }: Props<'Home'>) {
-  const { cats, tasks, upcomingPlans, profiles, setTaskStatus } = useAppStore();
+  const { cats, tasks, upcomingPlans, profiles, reminders, setTaskStatus } = useAppStore();
   const [hideSuggestion, setHideSuggestion] = useState(false);
   const plans = upcomingPlans.filter((plan) => plan.daysUntil > 0 && plan.daysUntil <= 7);
+  const todayReminders = reminders.filter((reminder) => reminder.scheduledAt.slice(0, 10) === today());
   const suggestionCat = cats.find((cat) => {
     const medical = profiles.medical.find((item) => item.catId === cat.id);
     const food = profiles.food.find((item) => item.catId === cat.id);
@@ -43,6 +44,16 @@ export function HomeScreen({ navigation }: Props<'Home'>) {
         />
       ) : (
         <>
+          {Platform.OS === 'web' && todayReminders.length ? (
+            <Section title="今日のリマインダー">
+              {todayReminders.map((reminder) => (
+                <Card key={`${reminder.catId}-${reminder.id}`}>
+                  <Text style={styles.cardTitle}>{cats.find((cat) => cat.id === reminder.catId)?.name}</Text>
+                  <Text style={styles.body}>{reminder.body}</Text>
+                </Card>
+              ))}
+            </Section>
+          ) : null}
           <Section title="今日やること">
             {tasks.length === 0 ? (
               <EmptyState

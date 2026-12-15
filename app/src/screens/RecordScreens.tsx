@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, ChoiceRow, Field, Screen, Title } from '../components/ui';
 import { useAppStore } from '../store/AppStore';
@@ -35,6 +36,8 @@ export function RecordTypeSelectScreen({ navigation, route }: any) {
       {recordTypes.map((item) => (
         <Pressable
           key={item.type}
+          accessibilityRole="button"
+          accessibilityLabel={item.label}
           onPress={() => {
             if (source === 'cat_detail' && catId) {
               navigation.navigate('CatRecordInput', { source, catId, recordType: item.type });
@@ -69,6 +72,8 @@ export function RecordCatSelectScreen({ navigation, route }: any) {
       {filtered.map((cat) => (
         <Pressable
           key={cat.id}
+          accessibilityRole="button"
+          accessibilityLabel={cat.name}
           onPress={() =>
             navigation.navigate(
               route.params.source === 'home' ? 'HomeRecordInput' : 'RecordInput',
@@ -120,30 +125,37 @@ export function RecordInputScreen({ navigation, route }: any) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [allowLeave, setAllowLeave] = useState(false);
+  const saved = useRef(false);
   const set = (key: string, value: string | boolean) => {
     setDirty(true);
     setValues((current) => ({ ...current, [key]: value }));
   };
 
-  useEffect(
-    () =>
-      navigation.addListener('beforeRemove', (event: any) => {
-        if (!dirty || allowLeave) return;
+  usePreventRemove(dirty, ({ data }) => {
+    const leave = () => navigation.dispatch(data.action);
+    if (saved.current) {
+      leave();
+    } else if (Platform.OS === 'web') {
+      if (window.confirm('入力中の内容があります。保存せずに戻りますか？')) leave();
+    } else {
+      Alert.alert('入力中の内容があります', '保存せずに戻りますか？', [
+        { text: '戻らない', style: 'cancel' },
+        { text: '保存せずに戻る', style: 'destructive', onPress: leave },
+      ]);
+    }
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'web' || !dirty) return;
+      const confirmReload = (event: BeforeUnloadEvent) => {
+        if (saved.current) return;
         event.preventDefault();
-        Alert.alert('入力中の内容があります', '保存せずに戻りますか？', [
-          { text: '戻らない', style: 'cancel' },
-          {
-            text: '保存せずに戻る',
-            style: 'destructive',
-            onPress: () => {
-              setAllowLeave(true);
-              navigation.dispatch(event.data.action);
-            },
-          },
-        ]);
-      }),
-    [allowLeave, dirty, navigation],
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', confirmReload);
+      return () => window.removeEventListener('beforeunload', confirmReload);
+    }, [dirty]),
   );
 
   const requiredError = useMemo(() => {
@@ -230,9 +242,9 @@ export function RecordInputScreen({ navigation, route }: any) {
         conditionStatus: values.conditionStatus as ConditionStatus,
       };
     }
+    saved.current = true;
     addRecord(record);
     setDirty(false);
-    setAllowLeave(true);
     setSaving(false);
     const initialTab = tabForRecord(type);
     if (route.params.source === 'cat_detail') {

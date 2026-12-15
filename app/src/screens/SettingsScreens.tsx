@@ -1,11 +1,10 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import * as Notifications from 'expo-notifications';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, Card, Screen, Title } from '../components/ui';
 import type { SettingsStackParamList } from '../navigation/types';
-import { syncLocalNotifications } from '../services/localNotifications';
+import { requestNotificationPermissions, syncLocalNotifications } from '../services/localNotifications';
 import { useAppStore } from '../store/AppStore';
 import { colors, theme } from '../theme';
 import type { ReminderType } from '../types/models';
@@ -28,7 +27,7 @@ export function SettingsScreen({ navigation }: Props<'Settings'>) {
     <Screen>
       <Title subtitle="通知やアプリの情報を管理します。">設定</Title>
       {items.map(([label, onPress]) => (
-        <Pressable key={label} onPress={onPress}>
+        <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}>
           <Card>
             <View style={styles.row}>
               <Text style={styles.item}>{label}</Text>
@@ -74,14 +73,19 @@ export function ReminderSettingsScreen({ navigation }: Props<'ReminderSettings'>
       <Title subtitle={`生成済みの通知予定：${reminders.length}件`}>通知設定</Title>
       <Card>
         <View style={styles.row}>
-          <Text style={styles.item}>通知を受け取る</Text>
+          <Text style={styles.item}>{Platform.OS === 'web' ? 'ホームにリマインダーを表示' : '通知を受け取る'}</Text>
           <Switch
+            accessibilityLabel={Platform.OS === 'web' ? 'ホームにリマインダーを表示' : '通知を受け取る'}
             value={reminderGlobal.enabled}
             onValueChange={(enabled) => setReminderGlobal({ enabled })}
             trackColor={{ true: colors.primary }}
           />
         </View>
-        <Text style={styles.note}>通知時刻：{reminderGlobal.defaultNotificationTime}</Text>
+        <Text style={styles.note}>
+          {Platform.OS === 'web'
+            ? '該当する日にホームに表示します。ブラウザを閉じている間の通知はありません。'
+            : `通知時刻：${reminderGlobal.defaultNotificationTime}`}
+        </Text>
       </Card>
       {reminderCategories
         .filter((item) => !['weight_record', 'care'].includes(item.reminderType))
@@ -95,6 +99,7 @@ export function ReminderSettingsScreen({ navigation }: Props<'ReminderSettings'>
                 </Text>
               </View>
               <Switch
+                accessibilityLabel={labels[setting.reminderType]}
                 value={setting.enabled}
                 disabled={!reminderGlobal.enabled}
                 onValueChange={(enabled) => setReminderCategory(setting.reminderType, enabled)}
@@ -103,11 +108,13 @@ export function ReminderSettingsScreen({ navigation }: Props<'ReminderSettings'>
             </View>
           </Card>
         ))}
-      <Button
-        title="通知の許可を確認する"
-        variant="secondary"
-        onPress={() => navigation.navigate('NotificationPermission')}
-      />
+      {Platform.OS !== 'web' ? (
+        <Button
+          title="通知の許可を確認する"
+          variant="secondary"
+          onPress={() => navigation.navigate('NotificationPermission')}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -118,7 +125,7 @@ export function NotificationPermissionScreen({ navigation }: Props<'Notification
   const request = async () => {
     setRequesting(true);
     try {
-      const permission = await Notifications.requestPermissionsAsync();
+      const permission = await requestNotificationPermissions();
       if (permission.granted) await syncLocalNotifications(reminders);
       Alert.alert(
         permission.granted ? '通知を許可しました' : '通知は許可されていません',
@@ -163,7 +170,11 @@ export function AppInfoScreen() {
       <Title subtitle="猫ごとの情報を記録し、次にやることを忘れない。">ねこレコ</Title>
       <Card>
         <Text style={styles.item}>バージョン 1.0.0 MVP</Text>
-        <Text style={styles.note}>データはこの端末内に保存されます。</Text>
+        <Text style={styles.note}>
+          {Platform.OS === 'web'
+            ? 'データはこのブラウザに保存されます。別の端末やブラウザとは同期されません。'
+            : 'データはこの端末内に保存されます。'}
+        </Text>
       </Card>
     </Screen>
   );
