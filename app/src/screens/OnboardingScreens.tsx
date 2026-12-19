@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, ChoiceRow, Field, Screen, Title } from '../components/ui';
 import type {
@@ -43,10 +43,10 @@ export function OnboardingWelcomeScreen({ navigation }: Props<'OnboardingWelcome
   return (
     <Screen contentStyle={styles.centered}>
       <Image source={require('../../assets/logo.png')} style={styles.welcomeLogo} />
-      <Title subtitle="猫ごとの健康・ごはん・通院・記念日を、家族でわかりやすく管理できます。">
+      <Title subtitle="猫ごとの健康・ごはん・通院・記念日をまとめて管理できます。">
         ねこレコへようこそ
       </Title>
-      {['猫ごとの情報をまとめて管理', '通院・ワクチン・駆虫薬を通知', '家族とお世話情報を共有'].map(
+      {['猫ごとの情報をまとめて管理', '通院・ワクチン・駆虫薬の予定を確認', '体重やごはんをすばやく記録'].map(
         (item) => (
           <Card key={item}>
             <Text style={styles.feature}>{item}</Text>
@@ -94,26 +94,31 @@ export function CatProfileForm({
     ...initial,
   });
   const [error, setError] = useState('');
+  const [photoError, setPhotoError] = useState('');
   const patch = <K extends keyof CatFormValue>(key: K, next: CatFormValue[K]) =>
     setValue((current) => ({ ...current, [key]: next }));
   const pickPhoto = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(
-        '写真へのアクセスが必要です',
-        '猫ちゃんのプロフィール写真を選ぶため、設定から写真へのアクセスを許可してください。',
-      );
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    const asset = result.assets?.[0];
-    if (!result.canceled && asset) {
-      patch('photoUrl', persistCatPhoto(asset.uri, asset.fileName));
+    setPhotoError('');
+    try {
+      if (Platform.OS !== 'web') {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          setPhotoError('設定から写真へのアクセスを許可してください。');
+          return;
+        }
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      const asset = result.assets?.[0];
+      if (!result.canceled && asset) {
+        patch('photoUrl', await persistCatPhoto(asset.uri, asset.fileName));
+      }
+    } catch {
+      setPhotoError('写真を読み込めませんでした。JPEGまたはPNGを選び直してください。');
     }
   };
   const submit = () => {
@@ -147,6 +152,7 @@ export function CatProfileForm({
         ) : (
           <Text style={styles.helper}>写真はあとから設定できます</Text>
         )}
+        {photoError ? <Text accessibilityRole="alert" style={styles.helper}>{photoError}</Text> : null}
       </Card>
       <Field
         label="名前（必須）"
@@ -274,7 +280,7 @@ export function CatRegistrationCompleteScreen({
   return (
     <Screen contentStyle={styles.centered}>
       <Image source={require('../../assets/logo.png')} style={styles.welcomeLogo} />
-      <Title subtitle="続けて詳しい情報を入力すると、通知や家族共有がもっと便利になります。">
+      <Title subtitle="通院先や次回の予定も、続けて登録できます。">
         {cat?.name ?? '猫ちゃん'}ちゃんを登録しました！
       </Title>
       <Button

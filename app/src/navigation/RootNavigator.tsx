@@ -2,7 +2,6 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text } from 'react-native';
 
-import { LoadingScreen } from '../components/ui';
 import {
   CatCreateScreen,
   CatDetailScreen,
@@ -44,10 +43,11 @@ import type {
   MainTabParamList,
   OnboardingStackParamList,
   RecordStackParamList,
+  RootStackParamList,
   SettingsStackParamList,
 } from './types';
 
-const Root = createNativeStackNavigator();
+const Root = createNativeStackNavigator<RootStackParamList>();
 const Onboarding = createNativeStackNavigator<OnboardingStackParamList>();
 const Home = createNativeStackNavigator<HomeStackParamList>();
 const Cat = createNativeStackNavigator<CatStackParamList>();
@@ -180,8 +180,7 @@ function MainTabs() {
 }
 
 export function RootNavigator() {
-  const { hasCompletedOnboarding, isHydrated } = useAppStore();
-  if (!isHydrated) return <LoadingScreen />;
+  const { hasCompletedOnboarding } = useAppStore();
   return (
     <Root.Navigator screenOptions={{ headerShown: false }}>
       {hasCompletedOnboarding ? (

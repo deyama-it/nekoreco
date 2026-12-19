@@ -1,15 +1,21 @@
 # ねこレコ
 
-**多頭飼育の個体管理アプリ**
+**多頭飼育の個体管理Webアプリ**
 
 ねこレコは、たくさんの“うちの子”を、ひとりずつ大切に記録・管理するためのアプリです。  
-猫ごとのプロフィール、健康記録、通院予定、ワクチン、駆虫薬、フード、保険、家族共有などをまとめて管理できます。
+猫ごとのプロフィール、健康記録、通院予定、ワクチン、駆虫薬、フード、保険などをブラウザから管理できます。
+
+## Web版の保存とリマインダー
+
+- 猫の写真と記録は、使用したブラウザのプロファイルとサイトのURLにひもづいて保存されます。ブラウザのサイトデータを消去すると記録も消えます。
+- ネイティブ版の端末内データは、Web版に自動では引き継がれません。端末、ブラウザ、VercelのプレビューURLと本番URLの間の同期もありません。
+- ホームに当日のリマインダーを表示します。ブラウザを閉じている間の通知や家族共有は準備中です。
 
 ---
 
 ## 開発環境
 
-アプリ本体は `app/` 配下の Expo SDK 54 + React Native + TypeScript プロジェクトです。依存関係の固定には `app/package-lock.json` を使います。
+アプリ本体は `app/` 配下にあります。既存のExpoとReact Nativeの画面をReact Native Webで表示します。依存関係の固定には `app/package-lock.json` を使います。
 
 ### セットアップと起動
 
@@ -18,10 +24,8 @@ Node.js 22 以上と npm が必要です。Expo CLI が使用するセキュリ�
 ```powershell
 cd app
 npm.cmd ci
-npm.cmd start
+npm.cmd run web
 ```
-
-iOS のネイティブ起動には macOS と Xcode、Android のネイティブ起動には Android Studio と Android SDK が必要です。各環境で `npm run ios` または `npm run android` を使います。
 
 ### 検証
 
@@ -29,11 +33,19 @@ iOS のネイティブ起動には macOS と Xcode、Android のネイティブ�
 cd app
 npm.cmd run typecheck
 npm.cmd test
+npm.cmd run build:web
 npm.cmd audit --package-lock-only
 npm.cmd audit --package-lock-only --omit=dev
 ```
 
 監査と検証の結果は [開発・手動検証環境](docs/qa/manual-test-environment.md) を参照してください。
+
+## Vercelへのデプロイ
+
+1. Vercelで、このGitHubリポジトリをインポートします。
+2. Root Directory に `app`、Production Branch に `Web-App` を設定します。Node.js Version は `24.x` を選びます。
+3. 設定を保存して `Web-App` をデプロイします。`app/vercel.json` が `npm ci`、`npm run build:web`、出力先 `dist` を指定します。
+4. 発行された同じURLで猫を登録し、再読み込みしてプロフィールと記録が読めることを確認します。
 
 ---
 
@@ -291,6 +303,4 @@ npm.cmd audit --package-lock-only --omit=dev
 
 ## 開発ステータス
 
-企画・要件整理中。
-
-現在は、既存の猫健康管理表をもとに、アプリの機能設計・画面設計・データ構造を整理しています。
+Web版の実装は `Web-App` ブランチにあります。モバイル版のソースは `main` にあります。

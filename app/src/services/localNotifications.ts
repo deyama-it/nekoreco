@@ -1,13 +1,21 @@
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
 
 import type { Reminder } from '../types/models';
 
 const APP_NOTIFICATION_KEY = 'nekorecoReminderId';
 
-export async function syncLocalNotifications(reminders: Reminder[]) {
-  if (Platform.OS === 'web') return;
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
 
+export const requestNotificationPermissions = Notifications.requestPermissionsAsync;
+
+export async function syncLocalNotifications(reminders: Reminder[]) {
   const permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) return;
 

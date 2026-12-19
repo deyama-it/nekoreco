@@ -55,3 +55,8 @@ export type MainTabParamList = {
   RecordTab: NavigatorScreenParams<RecordStackParamList>;
   SettingsTab: NavigatorScreenParams<SettingsStackParamList>;
 };
+
+export type RootStackParamList = {
+  Main: NavigatorScreenParams<MainTabParamList>;
+  Onboarding: NavigatorScreenParams<OnboardingStackParamList>;
+};

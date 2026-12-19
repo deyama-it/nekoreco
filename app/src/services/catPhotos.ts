@@ -1,9 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { Platform } from 'react-native';
 
 export function persistCatPhoto(uri: string, fileName?: string | null) {
-  if (Platform.OS === 'web') return uri;
-
   const directory = new Directory(Paths.document, 'cat-photos');
   directory.create({ idempotent: true, intermediates: true });
 

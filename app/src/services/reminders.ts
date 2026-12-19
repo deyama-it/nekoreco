@@ -168,7 +168,9 @@ export const buildHomeTasks = (
         type: source.type,
         title: source.title,
         dueDate: source.date,
-        status: existing.find((item) => item.id === `task-${source.type}-${source.sourceId ?? source.date}`)
+        status: existing.find((item) =>
+          item.id === `task-${source.type}-${source.sourceId ?? source.date}` && item.dueDate === source.date,
+        )
           ?.status ?? 'pending',
         sourceType:
           source.sourceType === 'birthday' || source.sourceType === 'adoption_anniversary'

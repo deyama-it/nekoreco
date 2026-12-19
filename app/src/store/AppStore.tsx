@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createContext,
   type PropsWithChildren,
@@ -6,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -21,37 +21,15 @@ import type {
   ReminderGlobalSettings,
   UpcomingPlan,
 } from '../types/models';
-import {
-  defaultReminderCategorySettings,
-  defaultReminderGlobalSettings,
-  emptyProfiles,
-} from './defaults';
+import { today } from '../utils/date';
+import { initialState, type PersistedState } from './persistedState';
+import { clearAppState, readAppState, writeAppState } from './stateStorage';
 
-const STORAGE_KEY = '@nekoreco/state/v1';
 const createId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-type PersistedState = {
-  hasCompletedOnboarding: boolean;
-  cats: Cat[];
-  profiles: Profiles;
-  records: CatRecord[];
-  tasks: HomeTask[];
-  reminderGlobal: ReminderGlobalSettings;
-  reminderCategories: ReminderCategorySetting[];
-};
-
-const initialState: PersistedState = {
-  hasCompletedOnboarding: false,
-  cats: [],
-  profiles: emptyProfiles,
-  records: [],
-  tasks: [],
-  reminderGlobal: defaultReminderGlobalSettings,
-  reminderCategories: defaultReminderCategorySettings,
-};
 
 type Store = PersistedState & {
   isHydrated: boolean;
+  storageError: 'read' | 'write' | null;
   addCat: (input: Omit<Cat, 'id' | 'createdAt' | 'updatedAt'>) => string;
   updateCat: (catId: string, patch: Partial<Cat>) => void;
   completeOnboarding: () => void;
@@ -60,6 +38,7 @@ type Store = PersistedState & {
   setTaskStatus: (id: string, status: HomeTask['status']) => void;
   setReminderGlobal: (patch: Partial<ReminderGlobalSettings>) => void;
   setReminderCategory: (type: ReminderCategorySetting['reminderType'], enabled: boolean) => void;
+  retryRead: () => void;
   resetAllData: () => Promise<void>;
   createRecordId: () => string;
   upcomingPlans: UpcomingPlan[];
@@ -71,18 +50,43 @@ const AppStoreContext = createContext<Store | null>(null);
 export function AppStoreProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState(initialState);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [storageError, setStorageError] = useState<Store['storageError']>(null);
+  const [readAttempt, setReadAttempt] = useState(0);
+  const initialSnapshot = useRef(initialState);
+  const canSave = useRef(false);
+  const pendingWrite = useRef(Promise.resolve());
+  const [baseDate, setBaseDate] = useState(today);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((stored) => {
-        if (stored) setState({ ...initialState, ...(JSON.parse(stored) as PersistedState) });
+    let active = true;
+    void readAppState()
+      .then((loaded) => {
+        if (!active) return;
+        initialSnapshot.current = loaded;
+        setState(loaded);
+        canSave.current = true;
+        setStorageError(null);
       })
-      .finally(() => setIsHydrated(true));
-  }, []);
+      .catch(() => { if (active) setStorageError('read'); })
+      .finally(() => { if (active) setIsHydrated(true); });
+    return () => { active = false; };
+  }, [readAttempt]);
 
   useEffect(() => {
-    if (isHydrated) void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (!isHydrated || !canSave.current || state === initialSnapshot.current) return;
+
+    let current = true;
+    pendingWrite.current = pendingWrite.current
+      .then(() => writeAppState(state))
+      .then(() => { if (current) setStorageError(null); })
+      .catch(() => { if (current) setStorageError('write'); });
+    return () => { current = false; };
   }, [isHydrated, state]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setBaseDate(today()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const reminders = useMemo(
     () =>
@@ -92,8 +96,10 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
         state.records,
         state.reminderGlobal,
         state.reminderCategories,
+        baseDate,
       ),
     [
+      baseDate,
       state.cats,
       state.profiles,
       state.records,
@@ -103,7 +109,7 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
   );
 
   useEffect(() => {
-    if (isHydrated) void syncLocalNotifications(reminders).catch(() => undefined);
+    if (isHydrated && canSave.current) void syncLocalNotifications(reminders).catch(() => undefined);
   }, [isHydrated, reminders]);
 
   const addCat = useCallback((input: Omit<Cat, 'id' | 'createdAt' | 'updatedAt'>) => {
@@ -117,12 +123,13 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
   }, []);
 
   const value = useMemo<Store>(() => {
-    const upcomingPlans = buildUpcomingPlans(state.cats, state.profiles, state.records);
-    const tasks = buildHomeTasks(state.cats, state.profiles, state.records, state.tasks);
+    const upcomingPlans = buildUpcomingPlans(state.cats, state.profiles, state.records, baseDate);
+    const tasks = buildHomeTasks(state.cats, state.profiles, state.records, state.tasks, baseDate);
     return {
       ...state,
       tasks,
       isHydrated,
+      storageError,
       addCat,
       updateCat: (catId, patch) =>
         setState((current) => ({
@@ -161,12 +168,19 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
         }),
       updateProfiles: (profiles) => setState((current) => ({ ...current, profiles })),
       setTaskStatus: (id, status) =>
-        setState((current) => ({
-          ...current,
-          tasks: buildHomeTasks(current.cats, current.profiles, current.records, current.tasks).map(
-            (task) => (task.id === id ? { ...task, status, updatedAt: new Date().toISOString() } : task),
-          ),
-        })),
+        setState((current) => {
+          const task = buildHomeTasks(
+            current.cats, current.profiles, current.records, current.tasks, baseDate,
+          ).find((item) => item.id === id);
+          if (!task) return current;
+          return {
+            ...current,
+            tasks: [
+              ...current.tasks.filter((item) => item.id !== id),
+              { ...task, status, updatedAt: new Date().toISOString() },
+            ],
+          };
+        }),
       setReminderGlobal: (patch) =>
         setState((current) => ({
           ...current,
@@ -185,15 +199,23 @@ export function AppStoreProvider({ children }: PropsWithChildren) {
               : item,
           ),
         })),
+      retryRead: () => {
+        setIsHydrated(false);
+        setReadAttempt((attempt) => attempt + 1);
+      },
       resetAllData: async () => {
-        await AsyncStorage.removeItem(STORAGE_KEY);
+        await pendingWrite.current;
+        await clearAppState();
+        initialSnapshot.current = initialState;
+        canSave.current = true;
         setState(initialState);
+        setStorageError(null);
       },
       createRecordId: () => createId('record'),
       upcomingPlans,
       reminders,
     };
-  }, [addCat, isHydrated, reminders, state]);
+  }, [addCat, baseDate, isHydrated, reminders, state, storageError]);
 
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
 }
